@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#6934ed">
+  <meta name="description" content="Comic Vuuf — khám phá và đọc những bộ truyện được lưu trong kho này.">
+  <title>Comic Vuuf · Mỗi trang, một thế giới mới</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#noi-dung">Bỏ qua điều hướng</a>
+  <div class="comic-app">
+    <header class="app-header">
+      <a href="#/" class="brand" aria-label="Comic Vuuf, về khám phá"><span class="brand-mark">v!</span><span>vuuf<span class="brand-dot">.</span></span><small>COMICS</small></a>
+      <form id="search" role="search" class="header-search">
+        <label class="sr-only" for="query">Tìm tên truyện hoặc tác giả</label>
+        <input id="query" type="search" maxlength="200" placeholder="Hôm nay, bạn muốn đi đâu?" autocomplete="off">
+        <button type="submit">Tìm</button>
+      </form>
+      <a class="header-library" href="#/thu-vien">Đọc tiếp</a>
+    </header>
+    <div class="app-body">
+      <aside class="sidebar">
+        <p class="nav-caption">THẾ GIỚI CỦA BẠN</p>
+        <nav aria-label="Điều hướng chính">
+          <a href="#/" data-nav="home">Khám phá</a>
+          <a href="#/kho-truyen" data-nav="catalog">Kho truyện</a>
+          <a href="#/thu-vien" data-nav="library">Đọc tiếp</a>
+        </nav>
+        <p class="sidebar-footer">Mỗi trang,<br>một thế giới mới.</p>
+      </aside>
+      <div class="app-content">
+        <main id="noi-dung" tabindex="-1" aria-busy="true"><p class="empty">Đang mở kho truyện…</p></main>
+        <footer>Comic Vuuf · Đọc theo nhịp của bạn.<br><small>Thông tin tác giả và nguồn được giữ theo dữ liệu từng bộ truyện.</small></footer>
+      </div>
+    </div>
+    <nav class="mobile-nav" aria-label="Điều hướng trên điện thoại">
+      <a href="#/" data-nav="home">Khám phá</a>
+      <a href="#/kho-truyen" data-nav="catalog">Kho truyện</a>
+      <a href="#/thu-vien" data-nav="library">Đọc tiếp</a>
+    </nav>
+  </div>
+  <p id="notice" role="status" class="notice" hidden></p>
+  <noscript><p class="empty">Hãy bật JavaScript để mở mục lục và đọc truyện.</p></noscript>
+</body>
+</html>
