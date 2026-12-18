@@ -20,6 +20,23 @@ Workflow không yêu cầu PAT hoặc secret riêng; dùng quyền Pages của `
 Nếu đổi nhánh chính, sửa `on.push.branches` trong `.github/workflows/pages.yml`.
 Không push thư mục `dist/`; Actions tạo lại từ nội dung repo mỗi lần triển khai.
 
+## Khi Actions xanh nhưng trang gốc báo 404
+
+Nếu đồng thời có `Build và triển khai Comic Vuuf` và `pages build and deployment`
+chạy mỗi lần push, kiểm tra **Settings → Pages → Build and deployment → Source**
+và chọn **GitHub Actions**. Luồng build từ nhánh có thể chạy sau rồi thay thế bản
+`dist/` bằng nội dung gốc của repo. Dấu hiệu: `/site/` mở được nhưng trang gốc và
+`/catalog.json` trả 404.
+
+Sau khi đổi Source, vào **Actions → Build và triển khai Comic Vuuf → Run workflow**
+trên nhánh `main`. Repo đã có workflow, không cần tạo thêm workflow mẫu hoặc push
+`dist/`. Đợi cả hai job `build` và `deploy` thành công rồi mở lại URL trang gốc.
+
+Cảnh báo `Node.js 20 is deprecated` là cảnh báo runtime của Actions. Workflow
+hiện dùng `configure-pages@v6`, `upload-pages-artifact@v5`, `deploy-pages@v5` để
+chuyển các Actions Pages sang Node.js 24; `setup-node` chỉ chọn Node cho bước
+build, không thay runtime bên trong Actions khác.
+
 ## Ảnh lớn và cách triển khai
 
 Kho ảnh hiện tại vượt giới hạn dung lượng website GitHub Pages. Vì vậy `dist/`
