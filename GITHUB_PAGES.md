@@ -1,7 +1,7 @@
 # Comic Vuuf · Kho truyện tĩnh
 
 Trang dùng phong cách của Comic Vuuf: tím, vàng chanh, nền kem và viền truyện tranh.
-Danh mục lấy trực tiếp từ `series.json`, `chapter.json` và ảnh trong các thư mục tập.
+Danh mục lấy trực tiếp từ `series.json` hoặc `catalog.json`, `chapter.json` và ảnh trong các thư mục tập.
 Không cần cơ sở dữ liệu, Next.js, dependency JavaScript hoặc cài package.
 
 ## Đưa lên GitHub Pages
@@ -96,3 +96,17 @@ tạm; không thay đổi ảnh/metadata truyện. Chạy build lại sau test t
 - Giao diện responsive, điều hướng bàn phím và thông báo khi ảnh tải lỗi.
 
 Đây là trình đọc online; không có tải offline hoặc đồng bộ tài khoản.
+
+## Thêm truyện có catalog.json
+
+Đặt thư mục truyện ngay trong repo, ngang hàng với `dung-si-hesman/`.
+Build đọc tên truyện/tác giả/mô tả từ `catalog.json`, ghép từng chương bằng
+`slug` hoặc `id`, giữ `title`, `number` và sắp theo `sortKey` khi có.
+`series.json` bổ sung hoặc ghi đè trường tương ứng; `chapter.json` ưu tiên
+so với thông tin chương trong catalog. Build giữ nguyên catalog và ảnh nguồn.
+
+Jindo ở `duong-dan-den-khung-thanh/`: 69 tập, 8.360 ảnh WebP. File `series.json`
+bổ sung chiều đọc phải sang trái, bố cục trang sách, ngôn ngữ và ghi công.
+Push cả thư mục này cùng bản sửa `scripts/build.mjs`, `tests/` và tài liệu để
+workflow tạo lại mục lục/manifest. Ảnh dùng raw URL theo commit; artifact Pages
+chỉ chứa giao diện và JSON, không chứa 1,40 GiB ảnh Jindo.
