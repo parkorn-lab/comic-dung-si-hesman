@@ -13,6 +13,11 @@ async function json(file) {
   return JSON.parse((await readFile(file, 'utf8')).replace(/^\uFEFF/, ''));
 }
 
+async function optionalJson(file) {
+  try { return await json(file); }
+  catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+}
+
 export function mediaBaseFromEnv(env = process.env) {
   if (env.MEDIA_BASE_URL) {
     const url = new URL(env.MEDIA_BASE_URL);
@@ -41,17 +46,18 @@ export async function buildSite({ contentRoot = projectRoot, output = path.join(
   let imageBytes = 0;
   for (const seriesDir of sort((await readdir(contentPath, { withFileTypes: true })).filter((e) => e.isDirectory() && !e.name.startsWith('.')))) {
     const base = path.join(contentPath, seriesDir.name);
-    let metadata;
-    try { metadata = await json(path.join(base, 'series.json')); }
-    catch (error) { if (error.code === 'ENOENT') continue; throw error; }
+    if (path.resolve(base) === outputPath) continue;
+    const catalog = await optionalJson(path.join(base, 'catalog.json'));
+    const series = await optionalJson(path.join(base, 'series.json'));
+    if (!catalog && !series) continue;
+    const metadata = { ...catalog, ...series };
+    const chapterMetadata = new Map((metadata.chapters || []).map((chapter) => [chapter.slug || chapter.id, chapter]));
     const chapters = [];
     for (const chapterDir of sort((await readdir(base, { withFileTypes: true })).filter((e) => e.isDirectory() && !e.name.startsWith('.')))) {
       const directory = path.join(base, chapterDir.name);
       const files = sort((await readdir(directory, { withFileTypes: true })).filter((e) => e.isFile() && imagePattern.test(e.name)));
       if (!files.length) { warnings.push(`${seriesDir.name}/${chapterDir.name}: chưa có ảnh, không hiển thị.`); continue; }
-      let info = {};
-      try { info = await json(path.join(directory, 'chapter.json')); }
-      catch (error) { if (error.code !== 'ENOENT') throw error; }
+      const info = { ...chapterMetadata.get(chapterDir.name), ...await optionalJson(path.join(directory, 'chapter.json')) };
       const pages = [];
       for (const file of files) {
         const { size } = await stat(path.join(directory, file.name));
@@ -63,6 +69,7 @@ export async function buildSite({ contentRoot = projectRoot, output = path.join(
         id: chapterDir.name,
         title: String(info.title || chapterDir.name),
         number: Number.isFinite(info.number) ? info.number : Number(chapterDir.name.match(/\d+/)?.[0] ?? chapters.length + 1),
+        sortKey: Number.isFinite(info.sortKey) ? info.sortKey : Number.isFinite(info.number) ? info.number : Number(chapterDir.name.match(/\d+/)?.[0] ?? chapters.length + 1),
         pageCount: pages.length,
         manifest: `data/${urlPath(seriesDir.name, chapterDir.name)}.json`,
       };
@@ -70,20 +77,23 @@ export async function buildSite({ contentRoot = projectRoot, output = path.join(
       manifests.push({ file: path.join('data', seriesDir.name, `${chapterDir.name}.json`), url: chapter.manifest, data: { ...chapter, pages } });
     }
     if (!chapters.length) continue;
-    chapters.sort((a, b) => a.number - b.number || collator.compare(a.id, b.id));
+    chapters.sort((a, b) => a.sortKey - b.sortKey || collator.compare(a.id, b.id));
     const cover = sort((await readdir(base, { withFileTypes: true })).filter((e) => e.isFile() && /^cover\.(?:jpe?g|png|webp|avif)$/i.test(e.name)))[0];
     seriesList.push({
       id: seriesDir.name, title: String(metadata.title || seriesDir.name),
       author: String(metadata.author || ''), description: String(metadata.description || ''),
-      attribution: String(metadata.attribution || ''), sourceUrl: String(metadata.sourceUrl || ''),
-      genres: Array.isArray(metadata.genres) ? metadata.genres.map(String) : [],
+      attribution: String(metadata.attribution || ''), sourceUrl: String(metadata.sourceUrl || metadata.url || ''),
+      genres: Array.isArray(metadata.genres) ? metadata.genres.map((genre) => typeof genre === 'string' ? genre : String(genre?.name || genre?.label || '')).filter(Boolean) : [],
       readingDirection: metadata.readingDirection === 'rtl' ? 'rtl' : 'ltr',
       layout: metadata.layout === 'vertical' ? 'vertical' : 'paged',
       cover: cover ? `${mediaBase}${urlPath(seriesDir.name, cover.name)}` : manifests.find((m) => m.url === chapters[0].manifest).data.pages[0].src,
       pageCount: chapters.reduce((sum, c) => sum + c.pageCount, 0), chapters,
     });
   }
-  if (!seriesList.length) throw new Error('Không có bộ truyện nào có series.json và ảnh trong thư mục tập.');
+  if (!seriesList.length) throw new Error('Không có bộ truyện nào có series.json hoặc catalog.json và ảnh trong thư mục tập.');
+  for (const name of ['index.html', 'app.js', 'styles.css', 'favicon.svg']) {
+    if (!(await stat(path.join(projectRoot, 'site', name))).isFile()) throw new Error(`Thiếu tệp giao diện: site/${name}`);
+  }
   // Quét/kiểm tra xong mới thay thế bản build trước.
   await rm(outputPath, { recursive: true, force: true });
   await mkdir(outputPath, { recursive: true });

@@ -69,3 +69,56 @@ test('Build từ ảnh thực có: thứ tự số, UTF-8 BOM, tên Unicode, t�
     await assert.rejects(buildSite({ contentRoot, output: contentRoot }), /Đầu ra phải là dist/);
   });
 });
+
+
+test('Catalog Jindo: ghép slug/id, giữ metadata, thứ tự sortKey và ưu tiên override', async (t) => {
+  const contentRoot = await mkdtemp(path.join(tmpdir(), 'vuuf-catalog-'));
+  t.after(() => rm(contentRoot, { recursive: true, force: true }));
+  const base = path.join(contentRoot, 'duong-dan-den-khung-thanh');
+  for (const chapter of ['tap-1', 'tap-2', 'ngoai-truyen']) {
+    await mkdir(path.join(base, chapter), { recursive: true });
+    await writeFile(path.join(base, chapter, '001.webp'), 'fixture');
+  }
+  const metadata = {
+    title: 'Đường Dẫn Đến Khung Thành', author: 'Motoki Monma',
+    description: 'Mô tả từ catalog', url: 'https://example.org/jindo/',
+    genres: ['Thể thao', { name: 'Hài hước' }],
+    chapters: [
+      { slug: 'tap-2', title: 'Tập hai', number: 2, sortKey: 2 },
+      { slug: 'ngoai-truyen', title: 'Ngoại truyện', number: 1.5, sortKey: 1.5 },
+      { id: 'tap-1', title: 'Tập một', number: 1, sortKey: 1 },
+    ],
+  };
+  const catalogFile = path.join(base, 'catalog.json');
+  await writeFile(catalogFile, JSON.stringify(metadata));
+  const mediaBase = mediaBaseFromEnv({ GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'owner/library', GITHUB_SHA: 'c'.repeat(40) });
+  const output = path.join(projectRoot, 'dist');
+  await buildSite({ contentRoot, mediaBase });
+  let series = JSON.parse(await readFile(path.join(output, 'catalog.json'), 'utf8')).series[0];
+  assert.equal(series.title, metadata.title);
+  assert.equal(series.author, metadata.author);
+  assert.equal(series.description, metadata.description);
+  assert.equal(series.sourceUrl, metadata.url);
+  assert.deepEqual(series.genres, ['Thể thao', 'Hài hước']);
+  assert.deepEqual(series.chapters.map(c => [c.id, c.title, c.number]), [
+    ['tap-1', 'Tập một', 1], ['ngoai-truyen', 'Ngoại truyện', 1.5], ['tap-2', 'Tập hai', 2],
+  ]);
+  await writeFile(path.join(base, 'series.json'), JSON.stringify({ readingDirection: 'rtl', layout: 'paged', author: 'Tác giả override' }));
+  await writeFile(path.join(base, 'tap-2', 'chapter.json'), JSON.stringify({ title: 'Tập hai override', sortKey: 0 }));
+  const result = await buildSite({ contentRoot, mediaBase });
+  assert.equal(result.pages, 3);
+  series = JSON.parse(await readFile(path.join(output, 'catalog.json'), 'utf8')).series[0];
+  assert.equal(series.title, metadata.title);
+  assert.equal(series.author, 'Tác giả override');
+  assert.equal(series.readingDirection, 'rtl');
+  assert.equal(series.layout, 'paged');
+  assert.deepEqual(series.chapters.map(c => c.id), ['tap-2', 'tap-1', 'ngoai-truyen']);
+  assert.equal(series.chapters[0].title, 'Tập hai override');
+  const manifest = JSON.parse(await readFile(path.join(output, 'data/duong-dan-den-khung-thanh/tap-2.json'), 'utf8'));
+  assert.equal(manifest.pages[0].src, mediaBase + 'duong-dan-den-khung-thanh/tap-2/001.webp');
+  assert.equal(await readFile(catalogFile, 'utf8'), JSON.stringify(metadata));
+  const previous = await readFile(path.join(output, 'catalog.json'), 'utf8');
+  await writeFile(catalogFile, '{bad json');
+  await assert.rejects(buildSite({ contentRoot }), SyntaxError);
+  assert.equal(await readFile(path.join(output, 'catalog.json'), 'utf8'), previous);
+});
